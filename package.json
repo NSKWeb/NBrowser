@@ -1,0 +1,40 @@
+{
+  "name": "nika-browser",
+  "version": "1.0.0",
+  "description": "Nika Browser - Next Generation Browser Automation Platform",
+  "private": true,
+  "workspaces": [
+    "desktop",
+    "web",
+    "backend"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev:backend\" \"npm run dev:web\" \"npm run dev:desktop\"",
+    "dev:backend": "cd backend && npm run dev",
+    "dev:web": "cd web && npm run dev",
+    "dev:desktop": "cd desktop && npm run dev",
+    "build": "npm run build:backend && npm run build:web && npm run build:desktop",
+    "build:backend": "cd backend && npm run build",
+    "build:web": "cd web && npm run build",
+    "build:desktop": "cd desktop && npm run build",
+    "install:all": "npm install && npm install --workspaces",
+    "lint": "npm run lint:backend && npm run lint:web && npm run lint:desktop",
+    "lint:backend": "cd backend && npm run lint",
+    "lint:web": "cd web && npm run lint",
+    "lint:desktop": "cd desktop && npm run lint",
+    "test": "npm run test:backend && npm run test:web",
+    "test:backend": "cd backend && npm run test",
+    "test:web": "cd web && npm run test",
+    "db:migrate": "cd backend && npx prisma migrate dev",
+    "db:studio": "cd backend && npx prisma studio",
+    "db:push": "cd backend && npx prisma db push"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "author": "Nika Browser Team",
+  "license": "MIT"
+}
