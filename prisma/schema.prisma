@@ -1,0 +1,121 @@
+// Prisma Schema for Nika Browser
+// Database: PostgreSQL
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String         @id @default(cuid())
+  email         String         @unique
+  password      String
+  name          String?
+  avatar        String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  profiles      Profile[]
+  subscriptions Subscription[]
+  testRuns      TestRun[]
+  automations   Automation[]
+}
+
+model Profile {
+  id            String       @id @default(cuid())
+  userId        String
+  name          String
+  fingerprint   Json         // Stored fingerprint data
+  proxy         String?      // Proxy URL
+  cookies       Json?        // Cookies for this profile
+  localStorage  Json?        // LocalStorage data
+  userAgent     String?
+  screenWidth   Int?
+  screenHeight  Int?
+  isActive      Boolean      @default(true)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  automations   Automation[]
+  testRuns      TestRun[]
+
+  @@index([userId])
+}
+
+model Automation {
+  id              String     @id @default(cuid())
+  userId          String
+  profileId       String?
+  name            String
+  description     String?
+  script          String     // Automation script (JSON or custom format)
+  recordedActions Json       // Recorded user actions
+  trigger         String?    // trigger type: manual, schedule, event
+  triggerConfig   Json?      // Configuration for trigger
+  isActive        Boolean    @default(true)
+  lastRunAt       DateTime?
+  runCount        Int        @default(0)
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+  user            User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  profile         Profile?   @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  testRuns        TestRun[]
+
+  @@index([userId])
+  @@index([profileId])
+}
+
+model Subscription {
+  id           String   @id @default(cuid())
+  userId       String
+  tier         String   // free, basic, pro, enterprise
+  planId       String?
+  status       String   // active, cancelled, past_due
+  yearlyCost   Int      // Cost in cents
+  monthlyCost  Int?     // Monthly equivalent
+  renewalDate  DateTime?
+  cancelAtDate DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model TestRun {
+  id           String    @id @default(cuid())
+  userId       String
+  profileId    String?
+  automationId String?
+  name         String?
+  status       String    // pending, running, completed, failed, stopped
+  result       Json?     // Test results data
+  logs         Json?     // Execution logs
+  duration     Int?      // Duration in milliseconds
+  startedAt    DateTime?
+  completedAt  DateTime?
+  createdAt    DateTime  @default(now())
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  profile      Profile?  @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  automation   Automation? @relation(fields: [automationId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([profileId])
+  @@index([automationId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  userId       String
+  token        String   @unique
+  expiresAt    DateTime
+  ipAddress    String?
+  userAgent    String?
+  createdAt    DateTime @default(now())
+
+  @@index([userId])
+  @@index([token])
+}
