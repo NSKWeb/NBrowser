@@ -5,3 +5,8 @@ export { Toast, showToast } from './Toast';
 export { Card } from './Card';
 export { Badge } from './Badge';
 export { LoadingSpinner, PageLoader } from './LoadingSpinner';
+export { Label } from './label';
+export { Progress } from './progress';
+export { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './select';
+export { Tabs, TabsContent, TabsList, TabsTrigger } from './tabs';
+export { Checkbox } from './checkbox';
