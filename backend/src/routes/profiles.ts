@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type Response } from 'express';
 import { body } from 'express-validator';
 import { authenticateToken } from '../middleware/auth.js';
 import { asyncHandler, HttpError, ApiResponse } from '../middleware/errorHandler.js';
@@ -6,6 +6,7 @@ import { validateRequest } from '../middleware/validate.js';
 import { prisma } from '../lib/prisma.js';
 import { AuthRequest } from '../middleware/auth.js';
 import { fingerprintService } from '../services/fingerprintService.js';
+import { recordingService } from '../services/recordingService.js';
 
 const router = Router();
 
@@ -356,6 +357,147 @@ router.get(
     const { USER_AGENT_LIBRARY } = await import('../data/user-agents.js');
     
     ApiResponse.success(res, { userAgents: USER_AGENT_LIBRARY });
+  })
+);
+
+// Start recording an automation for a profile (launches a visible Puppeteer browser)
+router.post(
+  '/:id/automations/start-recording',
+  authenticateToken,
+  [
+    body('url').optional().isString(),
+  ],
+  validateRequest,
+  asyncHandler(async (req: AuthRequest, res: Response) => {
+    const profile = await prisma.profile.findFirst({
+      where: {
+        id: req.params.id,
+        userId: req.user!.id,
+      },
+    });
+
+    if (!profile) {
+      throw new HttpError('Profile not found', 404);
+    }
+
+    if (!profile.fingerprint) {
+      throw new HttpError('No fingerprint found for this profile', 400);
+    }
+
+    const { sessionId } = await recordingService.startRecording({
+      userId: req.user!.id,
+      profileId: profile.id,
+      fingerprint: profile.fingerprint as any,
+      url: req.body.url,
+    });
+
+    ApiResponse.created(res, { sessionId });
+  })
+);
+
+// Poll a recording session for live action feed
+router.get(
+  '/:id/automations/recording/:sessionId',
+  authenticateToken,
+  asyncHandler(async (req: AuthRequest, res: Response) => {
+    const profile = await prisma.profile.findFirst({
+      where: {
+        id: req.params.id,
+        userId: req.user!.id,
+      },
+    });
+
+    if (!profile) {
+      throw new HttpError('Profile not found', 404);
+    }
+
+    const session = recordingService.getSession(req.params.sessionId);
+    if (!session || session.profileId !== profile.id || session.userId !== req.user!.id) {
+      throw new HttpError('Recording session not found', 404);
+    }
+
+    ApiResponse.success(res, {
+      sessionId: session.id,
+      startedAt: session.startedAt,
+      actionCount: session.actions.length,
+      actions: session.actions,
+    });
+  })
+);
+
+// Stop recording and persist the automation
+router.post(
+  '/:id/automations/stop-recording',
+  authenticateToken,
+  [
+    body('sessionId').isString().withMessage('sessionId required'),
+    body('name').trim().isLength({ min: 1, max: 100 }).withMessage('name required'),
+    body('description').optional().trim(),
+  ],
+  validateRequest,
+  asyncHandler(async (req: AuthRequest, res: Response) => {
+    const profile = await prisma.profile.findFirst({
+      where: {
+        id: req.params.id,
+        userId: req.user!.id,
+      },
+    });
+
+    if (!profile) {
+      throw new HttpError('Profile not found', 404);
+    }
+
+    const session = recordingService.getSession(req.body.sessionId);
+    if (!session || session.profileId !== profile.id || session.userId !== req.user!.id) {
+      throw new HttpError('Recording session not found', 404);
+    }
+
+    const { actions } = await recordingService.stopRecording(req.body.sessionId);
+
+    const automation = await prisma.$transaction(async (tx) => {
+      const created = await tx.automation.create({
+        data: {
+          userId: req.user!.id,
+          profileId: profile.id,
+          name: req.body.name,
+          description: req.body.description,
+          script: JSON.stringify({ version: 1, actions }),
+          recordedActions: actions as any,
+          trigger: 'manual',
+        },
+        include: {
+          profile: { select: { id: true, name: true } },
+        },
+      });
+
+      if (actions.length > 0) {
+        await tx.recordedAction.createMany({
+          data: actions.map((a: any, idx: number) => ({
+            automationId: created.id,
+            type: a.type,
+            order: idx + 1,
+            target: a.target ?? undefined,
+            value: a.value ?? undefined,
+            url: a.url ?? undefined,
+            waitTime: a.waitTime ?? undefined,
+            scrollX: a.scrollX ?? undefined,
+            scrollY: a.scrollY ?? undefined,
+            timestamp: a.timestamp ?? undefined,
+            duration: a.duration ?? undefined,
+          })),
+        });
+      }
+
+      return tx.automation.findUnique({
+        where: { id: created.id },
+        include: {
+          profile: { select: { id: true, name: true } },
+          actions: { orderBy: { order: 'asc' } },
+        },
+      });
+    });
+
+    ApiResponse.created(res, { automation });
   })
 );
 

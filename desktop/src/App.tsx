@@ -11,6 +11,7 @@ import {
   X,
   ChevronRight,
 } from 'lucide-react';
+import { RecordingPage } from './pages/RecordingPage';
 
 interface WindowControls {
   minimize: () => void;
@@ -35,6 +36,7 @@ const navigation = [
   { name: 'Dashboard', href: '/', icon: LayoutDashboard },
   { name: 'Profiles', href: '/profiles', icon: Layers },
   { name: 'Automations', href: '/automations', icon: Zap },
+  { name: 'Recording', href: '/recording', icon: Zap },
   { name: 'Settings', href: '/settings', icon: Settings },
 ];
 
@@ -143,10 +145,11 @@ function App() {
         <main className="flex-1 overflow-auto p-6">
           {currentPath === '/' && <Dashboard />}
           {currentPath === '/profiles' && <ProfilesPage />}
-          {currentPath === '/automations' && <AutomationsPage />}
+          {currentPath === '/automations' && <AutomationsPage onRecord={() => setCurrentPath('/recording')} />}
+          {currentPath === '/recording' && <RecordingPage />}
           {currentPath === '/settings' && <SettingsPage />}
         </main>
-      </div>
+
     </div>
   );
 }
@@ -270,7 +273,7 @@ function ProfilesPage() {
   );
 }
 
-function AutomationsPage() {
+function AutomationsPage({ onRecord }: { onRecord: () => void }) {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -278,10 +281,16 @@ function AutomationsPage() {
           <h1 className="text-2xl font-bold">Automations</h1>
           <p className="text-dark-400">Create and manage automation scripts</p>
         </div>
-        <button className="btn-primary">
-          <Zap className="w-4 h-4" />
-          New Automation
-        </button>
+        <div className="flex gap-2">
+          <button className="btn-secondary" onClick={onRecord}>
+            <Zap className="w-4 h-4" />
+            Record
+          </button>
+          <button className="btn-primary">
+            <Zap className="w-4 h-4" />
+            New Automation
+          </button>
+        </div>
       </div>
       <div className="card">
         <p className="text-dark-400 text-center py-12">

@@ -62,26 +62,108 @@ model Profile {
 }
 
 model Automation {
-  id              String     @id @default(cuid())
-  userId          String
-  profileId       String?
-  name            String
-  description     String?
-  script          String     // Automation script (JSON or custom format)
-  recordedActions Json       // Recorded user actions
-  trigger         String?    // trigger type: manual, schedule, event
-  triggerConfig   Json?      // Configuration for trigger
-  isActive        Boolean    @default(true)
-  lastRunAt       DateTime?
-  runCount        Int        @default(0)
-  createdAt       DateTime   @default(now())
-  updatedAt       DateTime   @updatedAt
-  user            User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  profile         Profile?   @relation(fields: [profileId], references: [id], onDelete: SetNull)
-  testRuns        TestRun[]
+  id            String   @id @default(cuid())
+  userId        String
+  profileId     String?
+
+  name          String
+  description   String?
+
+  // Backwards-compatible fields (Phase 1)
+  script        String   // Automation script (JSON or custom format)
+  recordedActions Json   // Recorded user actions (legacy JSON list)
+
+  // Scheduling / triggers
+  trigger       String?  // manual, schedule, event
+  triggerConfig Json?
+  schedule      String?  // Cron schedule
+
+  isActive      Boolean  @default(true)
+  lastRunAt     DateTime?
+
+  // Aggregate metrics
+  runCount      Int      @default(0)
+  successCount  Int      @default(0)
+  failureCount  Int      @default(0)
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  profile       Profile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+
+  // Relational recording/playback (Phase 3)
+  actions       RecordedAction[]
+  runs          AutomationRun[]
+
+  // Existing test runner integration
+  testRuns      TestRun[]
 
   @@index([userId])
   @@index([profileId])
+}
+
+model RecordedAction {
+  id           String     @id @default(cuid())
+  automationId String
+  automation   Automation @relation(fields: [automationId], references: [id], onDelete: Cascade)
+
+  type         String     // click, type, navigate, etc
+  order        Int        // Execution order
+
+  target       Json?
+  value        String?
+  url          String?
+  waitTime     Int?
+  scrollX      Int?
+  scrollY      Int?
+
+  // Optional metadata captured during recording
+  timestamp    Int?
+  duration     Int?
+
+  createdAt    DateTime   @default(now())
+
+  @@index([automationId])
+  @@index([automationId, order])
+}
+
+model AutomationRun {
+  id           String     @id @default(cuid())
+  automationId String
+  automation   Automation @relation(fields: [automationId], references: [id], onDelete: Cascade)
+
+  status       String     // completed, failed, paused, running
+  startTime    DateTime   @default(now())
+  endTime      DateTime?
+  duration     Int?
+
+  successCount Int        @default(0)
+  failureCount Int        @default(0)
+
+  videoUrl     String?
+  logs         String[]   @default([])
+
+  actions      AutomationRunAction[]
+
+  @@index([automationId])
+  @@index([automationId, startTime])
+}
+
+model AutomationRunAction {
+  id         String        @id @default(cuid())
+  runId      String
+  run        AutomationRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  actionId   String
+  status     String        // success, failed, skipped
+  error      String?
+  duration   Int?
+  screenshot String?
+
+  createdAt  DateTime      @default(now())
+
+  @@index([runId])
 }
 
 model Subscription {

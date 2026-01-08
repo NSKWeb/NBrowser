@@ -1,5 +1,5 @@
 // Puppeteer Automation API Routes for Fingerprint Integration
-import { Router } from 'express';
+import { Router, type Response } from 'express';
 import { body } from 'express-validator';
 import { authenticateToken } from '../middleware/auth.js';
 import { asyncHandler, HttpError, ApiResponse } from '../middleware/errorHandler.js';

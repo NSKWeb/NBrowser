@@ -73,48 +73,48 @@ class FingerprintAPI {
     profileId: string,
     options: GenerateFingerprintOptions = {}
   ): Promise<{ profile: BrowserFingerprint; fingerprint: BrowserFingerprint }> {
-    const response = await api.post(`/api/profiles/${profileId}/generate-fingerprint`, options);
-    return response.data;
+    const response = await api.post(`/profiles/${profileId}/generate-fingerprint`, options);
+    return response.data.data;
   }
 
   /**
    * Get current fingerprint for a profile
    */
   async getFingerprint(profileId: string): Promise<{ fingerprint: BrowserFingerprint }> {
-    const response = await api.get(`/api/profiles/${profileId}/fingerprint`);
-    return response.data;
+    const response = await api.get(`/profiles/${profileId}/fingerprint`);
+    return response.data.data;
   }
 
   /**
    * Validate fingerprint authenticity
    */
   async validateFingerprint(profileId: string): Promise<{ validation: ValidationResult }> {
-    const response = await api.post(`/api/profiles/${profileId}/validate-fingerprint`);
-    return response.data;
+    const response = await api.post(`/profiles/${profileId}/validate-fingerprint`);
+    return response.data.data;
   }
 
   /**
    * Test fingerprint against detection systems
    */
   async testFingerprint(profileId: string): Promise<{ testResults: TestResults }> {
-    const response = await api.get(`/api/profiles/${profileId}/test-fingerprint`);
-    return response.data;
+    const response = await api.get(`/profiles/${profileId}/test-fingerprint`);
+    return response.data.data;
   }
 
   /**
    * Get available device presets
    */
   async getDevicePresets(): Promise<{ devicePresets: Record<string, DevicePreset> }> {
-    const response = await api.get('/api/profiles/device-presets');
-    return response.data;
+    const response = await api.get('/profiles/device-presets');
+    return response.data.data;
   }
 
   /**
    * Get available user agents
    */
   async getUserAgents(): Promise<{ userAgents: any[] }> {
-    const response = await api.get('/api/profiles/user-agents');
-    return response.data;
+    const response = await api.get('/profiles/user-agents');
+    return response.data.data;
   }
 
   /**
@@ -124,8 +124,8 @@ class FingerprintAPI {
     profileId: string,
     fingerprintData: Partial<BrowserFingerprint>
   ): Promise<{ profile: BrowserFingerprint }> {
-    const response = await api.put(`/api/profiles/${profileId}`, fingerprintData);
-    return response.data;
+    const response = await api.put(`/profiles/${profileId}`, fingerprintData);
+    return response.data.data;
   }
 
   /**
@@ -143,15 +143,17 @@ class FingerprintAPI {
   }> {
     // This would be a new endpoint in a real implementation
     // For now, we'll aggregate data from existing profiles
-    const profiles = await api.get('/api/profiles');
-    const profileData = profiles.data.profiles || [];
-    
+    const profiles = await api.get('/profiles');
+    const profileData = profiles.data.data?.profiles || [];
+
     const totalProfiles = profileData.length;
     const validProfiles = profileData.filter((p: any) => p.validationScore > 0);
-    const averageScore = validProfiles.length > 0 
-      ? validProfiles.reduce((sum: number, p: any) => sum + (p.validationScore || 0), 0) / validProfiles.length
-      : 0;
-    
+    const averageScore =
+      validProfiles.length > 0
+        ? validProfiles.reduce((sum: number, p: any) => sum + (p.validationScore || 0), 0) /
+          validProfiles.length
+        : 0;
+
     const riskDistribution = {
       low: profileData.filter((p: any) => p.detectionRisk === 'low').length,
       medium: profileData.filter((p: any) => p.detectionRisk === 'medium').length,
@@ -178,12 +180,13 @@ class FingerprintAPI {
    */
   private getDeviceTypeFromPreset(presetName?: string): string {
     if (!presetName) return 'Unknown';
-    
+
     if (presetName.includes('MacBook')) return 'macOS Desktop';
     if (presetName.includes('Windows')) return 'Windows Desktop';
     if (presetName.includes('iPhone') || presetName.includes('iPad')) return 'iOS';
-    if (presetName.includes('Samsung') || presetName.includes('Pixel') || presetName.includes('Android')) return 'Android';
-    
+    if (presetName.includes('Samsung') || presetName.includes('Pixel') || presetName.includes('Android'))
+      return 'Android';
+
     return 'Unknown';
   }
 
@@ -222,17 +225,19 @@ class FingerprintAPI {
     );
 
     return {
-      results: results.map(result => 
-        result.status === 'fulfilled' ? result.value : {
-          profileId: 'unknown',
-          validation: {
-            isValid: false,
-            issues: ['Bulk validation failed'],
-            score: 0,
-            warnings: [],
-          },
-          success: false,
-        }
+      results: results.map((result) =>
+        result.status === 'fulfilled'
+          ? result.value
+          : {
+              profileId: 'unknown',
+              validation: {
+                isValid: false,
+                issues: ['Bulk validation failed'],
+                score: 0,
+                warnings: [],
+              },
+              success: false,
+            }
       ),
     };
   }
@@ -247,9 +252,9 @@ class FingerprintAPI {
     total: number;
     recommendations: string[];
   }> {
-    const profiles = await api.get('/api/profiles');
-    const profileData = profiles.data.profiles || [];
-    
+    const profiles = await api.get('/profiles');
+    const profileData = profiles.data.data?.profiles || [];
+
     let healthy = 0;
     let warning = 0;
     let critical = 0;
@@ -258,7 +263,7 @@ class FingerprintAPI {
     profileData.forEach((profile: any) => {
       const score = profile.validationScore || 0;
       const risk = profile.detectionRisk;
-      
+
       if (score >= 80 && risk === 'low') {
         healthy++;
       } else if (score >= 60 && risk !== 'high') {
