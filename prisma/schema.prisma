@@ -25,22 +25,38 @@ model User {
 }
 
 model Profile {
-  id            String       @id @default(cuid())
-  userId        String
-  name          String
-  fingerprint   Json         // Stored fingerprint data
-  proxy         String?      // Proxy URL
-  cookies       Json?        // Cookies for this profile
-  localStorage  Json?        // LocalStorage data
-  userAgent     String?
-  screenWidth   Int?
-  screenHeight  Int?
-  isActive      Boolean      @default(true)
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
-  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  automations   Automation[]
-  testRuns      TestRun[]
+  id                    String       @id @default(cuid())
+  userId                String
+  name                  String
+  fingerprint           Json         // Stored fingerprint data
+  proxy                 String?      // Proxy URL
+  cookies               Json?        // Cookies for this profile
+  localStorage          Json?        // LocalStorage data
+  userAgent             String?
+  screenWidth           Int?
+  screenHeight          Int?
+  isActive              Boolean      @default(true)
+  
+  // Fingerprint specific fields
+  devicePreset          String?      // Reference to device preset
+  timezone              String       @default("UTC")
+  language              String       @default("en-US")
+  fontList              String[]     @default([])
+  pluginList            Json?        // Plugin data
+  webglData             Json?        // WebGL spoofing data
+  canvasFingerprint     String?      // Canvas hash
+  hardwareConcurrency   Int?         // CPU cores
+  deviceMemory          Int?         // RAM in GB
+  maxTouchPoints        Int?         // Touch points
+  validationScore       Int?         // 0-100 fingerprint realism score
+  lastFingerprintUpdate DateTime?    // When fingerprint was last updated
+  detectionRisk         String?      // low, medium, high
+  
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+  user                  User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  automations           Automation[]
+  testRuns              TestRun[]
 
   @@index([userId])
 }

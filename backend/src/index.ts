@@ -9,6 +9,7 @@ import { userRouter } from './routes/user.js';
 import { profileRouter } from './routes/profiles.js';
 import { automationRouter } from './routes/automations.js';
 import { testRunRouter } from './routes/testRuns.js';
+import { puppeteerRouter } from './routes/puppeteer.js';
 import { logger } from './services/logger.js';
 
 dotenv.config();
@@ -43,6 +44,7 @@ app.use('/api/user', userRouter);
 app.use('/api/profiles', profileRouter);
 app.use('/api/automations', automationRouter);
 app.use('/api/test-runs', testRunRouter);
+app.use('/api/puppeteer', puppeteerRouter);
 
 // 404 handler
 app.use((req, res) => {
