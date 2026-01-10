@@ -1,9 +1,9 @@
-export { Button } from './Button';
-export { Input } from './Input';
-export { Modal } from './Modal';
+export { Button } from './button';
+export { Input } from './input';
+export { Modal } from './modal';
 export { Toast, showToast } from './Toast';
-export { Card } from './Card';
-export { Badge } from './Badge';
+export { Card } from './card';
+export { Badge } from './badge';
 export { LoadingSpinner, PageLoader } from './LoadingSpinner';
 export { Label } from './label';
 export { Progress } from './progress';

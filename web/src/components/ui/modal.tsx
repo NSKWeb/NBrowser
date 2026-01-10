@@ -8,9 +8,10 @@ interface ModalProps {
   title?: string;
   children: React.ReactNode;
   className?: string;
+  size?: 'sm' | 'md' | 'lg' | 'xl';
 }
 
-export function Modal({ isOpen, onClose, title, children, className }: ModalProps) {
+export function Modal({ isOpen, onClose, title, children, className, size = 'md' }: ModalProps) {
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -37,7 +38,11 @@ export function Modal({ isOpen, onClose, title, children, className }: ModalProp
       />
       <div
         className={cn(
-          'relative w-full max-w-lg bg-dark-800 border border-dark-700 rounded-xl shadow-2xl animate-scale-in',
+          'relative w-full bg-dark-800 border border-dark-700 rounded-xl shadow-2xl animate-scale-in',
+          size === 'sm' && 'max-w-sm',
+          size === 'md' && 'max-w-lg',
+          size === 'lg' && 'max-w-2xl',
+          size === 'xl' && 'max-w-4xl',
           className
         )}
       >

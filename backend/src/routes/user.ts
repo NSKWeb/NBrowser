@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type Response } from 'express';
 import { body } from 'express-validator';
 import { authenticateToken } from '../middleware/auth.js';
 import { asyncHandler, HttpError, ApiResponse } from '../middleware/errorHandler.js';
@@ -20,7 +20,9 @@ router.get(
         name: true,
         avatar: true,
         createdAt: true,
-        subscription: {
+        subscriptions: {
+          orderBy: { createdAt: 'desc' },
+          take: 1,
           select: {
             tier: true,
             status: true,
@@ -34,7 +36,14 @@ router.get(
       throw new HttpError('User not found', 404);
     }
 
-    ApiResponse.success(res, { user });
+    const { subscriptions, ...rest } = user;
+
+    ApiResponse.success(res, {
+      user: {
+        ...rest,
+        subscription: subscriptions[0] ?? null,
+      },
+    });
   })
 );
 

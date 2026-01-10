@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Button } from '@/components/ui/Button';
+import { Button } from '@/components/ui/button';
 import { ArrowRight, Zap, Shield, Layers, Globe, Cpu, Lock } from 'lucide-react';
 
 export default function HomePage() {

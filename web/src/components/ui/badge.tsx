@@ -1,7 +1,7 @@
 import { cn } from '@/lib/utils';
 
 interface BadgeProps {
-  variant?: 'primary' | 'success' | 'warning' | 'danger' | 'info';
+  variant?: 'primary' | 'secondary' | 'outline' | 'success' | 'warning' | 'danger' | 'info';
   children: React.ReactNode;
   className?: string;
 }
@@ -9,6 +9,8 @@ interface BadgeProps {
 export function Badge({ variant = 'primary', children, className }: BadgeProps) {
   const variants = {
     primary: 'bg-primary-500/20 text-primary-300 border-primary-500/30',
+    secondary: 'bg-dark-800/60 text-dark-200 border-dark-600/60',
+    outline: 'bg-transparent text-dark-200 border-dark-600/60',
     success: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
     warning: 'bg-amber-500/20 text-amber-300 border-amber-500/30',
     danger: 'bg-red-500/20 text-red-300 border-red-500/30',
