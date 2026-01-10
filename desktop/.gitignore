@@ -1,0 +1,37 @@
+# Dependencies
+node_modules
+package-lock.json
+yarn.lock
+
+# Build outputs
+dist
+dist-output
+out
+build
+*.app
+*.dmg
+*.exe
+*.msi
+*.AppImage
+*.deb
+
+# Electron
+.DS_Store
+*.log
+.env
+.env.local
+.env.*.local
+
+# IDE
+.vscode
+.idea
+*.swp
+*.swo
+*~
+
+# Testing
+coverage
+
+# Temporary files
+*.tmp
+.cache

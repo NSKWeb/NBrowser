@@ -5,13 +5,17 @@ import {
   Layers,
   Zap,
   Settings,
-  LogOut,
   Minus,
   Square,
   X,
   ChevronRight,
 } from 'lucide-react';
 import { RecordingPage } from './pages/RecordingPage';
+import { ProfileManager } from './components/ProfileManager';
+import { ProfileSwitcher } from './components/ProfileSwitcher';
+import { AutomationLibrary } from './components/AutomationLibrary';
+import { PreferencesPanel } from './components/PreferencesPanel';
+import { Profile } from './lib/types';
 
 interface WindowControls {
   minimize: () => void;
@@ -28,6 +32,28 @@ declare global {
         getSystemTheme: () => Promise<string>;
         onThemeUpdate: (callback: (theme: string) => void) => void;
       };
+      preferences: {
+        get: () => Promise<any>;
+        save: (preferences: any) => Promise<any>;
+        reset: () => Promise<any>;
+      };
+      notification: {
+        show: (options: { title: string; body: string; type?: 'success' | 'error' | 'warning' }) => void;
+      };
+      dialog: {
+        openFile: (options: any) => Promise<string | null>;
+        saveFile: (options: any) => Promise<string | null>;
+        showMessageBox: (options: any) => Promise<any>;
+      };
+      profile: {
+        export: (profileId: string, profileData: any) => Promise<string | null>;
+        import: () => Promise<any>;
+      };
+      error: {
+        report: (error: { message: string; stack?: string }) => void;
+      };
+      on: (channel: string, callback: (...args: any[]) => void) => void;
+      off: (channel: string, callback: (...args: any[]) => void) => void;
     };
   }
 }
@@ -36,6 +62,7 @@ const navigation = [
   { name: 'Dashboard', href: '/', icon: LayoutDashboard },
   { name: 'Profiles', href: '/profiles', icon: Layers },
   { name: 'Automations', href: '/automations', icon: Zap },
+  { name: 'Templates', href: '/templates', icon: Zap },
   { name: 'Recording', href: '/recording', icon: Zap },
   { name: 'Settings', href: '/settings', icon: Settings },
 ];
@@ -43,7 +70,49 @@ const navigation = [
 function App() {
   const [isMaximized, setIsMaximized] = useState(false);
   const [currentPath, setCurrentPath] = useState('/');
+  const [showPreferences, setShowPreferences] = useState(false);
 
+  // Mock profiles data (in real app, this would come from API)
+  const [profiles, setProfiles] = useState<Profile[]>([
+    {
+      id: '1',
+      name: 'Development',
+      timezone: 'America/New_York',
+      cookies: true,
+      fingerprint: 'fp_123',
+      automations: [],
+      createdAt: new Date(),
+      lastUsed: new Date(),
+    },
+    {
+      id: '2',
+      name: 'Marketing Bot',
+      timezone: 'Europe/London',
+      cookies: true,
+      fingerprint: 'fp_456',
+      automations: [],
+      createdAt: new Date(),
+      lastUsed: new Date(Date.now() - 3600000 * 2),
+    },
+  ]);
+
+  const [selectedProfile, setSelectedProfile] = useState<Profile | null>(profiles[0] || null);
+
+  // Error handling
+  useEffect(() => {
+    const handleError = (event: ErrorEvent) => {
+      console.error('App error:', event.error);
+      window.electronAPI?.error?.report({
+        message: event.message,
+        stack: event.error?.stack,
+      });
+    };
+
+    window.addEventListener('error', handleError);
+    return () => window.removeEventListener('error', handleError);
+  }, []);
+
+  // Window state
   useEffect(() => {
     const checkMaximized = async () => {
       if (window.electronAPI) {
@@ -58,13 +127,218 @@ function App() {
     }
   }, []);
 
+  // Keyboard shortcuts
+  useEffect(() => {
+    const handleShortcut = (action: string) => {
+      switch (action) {
+        case 'new-profile':
+          setCurrentPath('/profiles');
+          break;
+        case 'open-preferences':
+          setShowPreferences(true);
+          break;
+        case 'show-profiles':
+          setCurrentPath('/profiles');
+          break;
+        case 'show-automations':
+          setCurrentPath('/automations');
+          break;
+        case 'show-settings':
+          setCurrentPath('/settings');
+          break;
+        case 'toggle-sidebar':
+          // Toggle sidebar logic here
+          break;
+        case 'import-profile':
+          handleImportProfile();
+          break;
+        case 'export-profile':
+          if (selectedProfile) {
+            handleExportProfile(selectedProfile.id);
+          }
+          break;
+        case 'start-recording':
+          setCurrentPath('/recording');
+          break;
+        case 'show-analytics':
+          // Navigate to analytics
+          break;
+        case 'show-history':
+          // Navigate to history
+          break;
+      }
+    };
+
+    const handleElectronEvent = (_: any, action: string) => {
+      handleShortcut(action);
+    };
+
+    if (window.electronAPI) {
+      window.electronAPI.on('shortcut-triggered', handleElectronEvent);
+      window.electronAPI.on('show-preferences', () => setShowPreferences(true));
+      window.electronAPI.on('new-profile', () => setCurrentPath('/profiles'));
+      window.electronAPI.on('import-profile', handleImportProfile);
+      window.electronAPI.on('export-profile', () => {
+        if (selectedProfile) handleExportProfile(selectedProfile.id);
+      });
+      window.electronAPI.on('start-recording', () => setCurrentPath('/recording'));
+    }
+
+    return () => {
+      if (window.electronAPI) {
+        window.electronAPI.off('shortcut-triggered', handleElectronEvent);
+      }
+    };
+  }, [selectedProfile]);
+
   const handleMaximize = async () => {
     await window.electronAPI?.window.maximize();
     setIsMaximized(await window.electronAPI?.window.isMaximized() ?? false);
   };
 
+  const handleCreateProfile = () => {
+    const newProfile: Profile = {
+      id: Date.now().toString(),
+      name: `Profile ${profiles.length + 1}`,
+      timezone: 'UTC',
+      cookies: false,
+      automations: [],
+      createdAt: new Date(),
+    };
+    setProfiles([...profiles, newProfile]);
+    setSelectedProfile(newProfile);
+    
+    window.electronAPI?.notification?.show({
+      title: 'Profile Created',
+      body: `${newProfile.name} has been created successfully.`,
+      type: 'success',
+    });
+  };
+
+  const handleDeleteProfile = (profileId: string) => {
+    setProfiles(profiles.filter(p => p.id !== profileId));
+    if (selectedProfile?.id === profileId) {
+      setSelectedProfile(profiles[0] || null);
+    }
+    
+    window.electronAPI?.notification?.show({
+      title: 'Profile Deleted',
+      body: 'The profile has been deleted.',
+      type: 'success',
+    });
+  };
+
+  const handleDuplicateProfile = (profileId: string) => {
+    const profile = profiles.find(p => p.id === profileId);
+    if (!profile) return;
+
+    const newProfile: Profile = {
+      ...profile,
+      id: Date.now().toString(),
+      name: `${profile.name} (Copy)`,
+      createdAt: new Date(),
+    };
+    setProfiles([...profiles, newProfile]);
+    
+    window.electronAPI?.notification?.show({
+      title: 'Profile Duplicated',
+      body: `${newProfile.name} has been created.`,
+      type: 'success',
+    });
+  };
+
+  const handleExportProfile = async (profileId: string) => {
+    const profile = profiles.find(p => p.id === profileId);
+    if (!profile || !window.electronAPI) return;
+
+    try {
+      const filePath = await window.electronAPI.profile.export(profileId, profile);
+      if (filePath) {
+        window.electronAPI.notification?.show({
+          title: 'Profile Exported',
+          body: `Exported to ${filePath}`,
+          type: 'success',
+        });
+      }
+    } catch (error) {
+      window.electronAPI.notification?.show({
+        title: 'Export Failed',
+        body: 'Could not export profile.',
+        type: 'error',
+      });
+    }
+  };
+
+  const handleImportProfile = async () => {
+    if (!window.electronAPI) return;
+
+    try {
+      const profileData = await window.electronAPI.profile.import();
+      if (profileData) {
+        const newProfile: Profile = {
+          ...profileData,
+          id: Date.now().toString(),
+          createdAt: new Date(),
+        };
+        setProfiles([...profiles, newProfile]);
+        
+        window.electronAPI.notification?.show({
+          title: 'Profile Imported',
+          body: `${newProfile.name} has been imported.`,
+          type: 'success',
+        });
+      }
+    } catch (error) {
+      window.electronAPI.notification?.show({
+        title: 'Import Failed',
+        body: 'Could not import profile.',
+        type: 'error',
+      });
+    }
+  };
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    const files = Array.from(e.dataTransfer.files);
+    
+    files.forEach(file => {
+      if (file.name.endsWith('.nikabrowser')) {
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          try {
+            const profileData = JSON.parse(event.target?.result as string);
+            const newProfile: Profile = {
+              ...profileData,
+              id: Date.now().toString(),
+              createdAt: new Date(),
+            };
+            setProfiles(prev => [...prev, newProfile]);
+            
+            window.electronAPI?.notification?.show({
+              title: 'Profile Imported',
+              body: `${newProfile.name} has been imported.`,
+              type: 'success',
+            });
+          } catch (error) {
+            window.electronAPI?.notification?.show({
+              title: 'Import Failed',
+              body: 'Could not import profile file.',
+              type: 'error',
+            });
+          }
+        };
+        reader.readAsText(file);
+      }
+    });
+  };
+
   return (
-    <div className="h-screen flex bg-dark-900 text-dark-100">
+    <div className="h-screen flex bg-dark-900 text-dark-100" onDragOver={handleDragOver} onDrop={handleDrop}>
       {/* Sidebar */}
       <aside className="w-64 bg-dark-900 border-r border-dark-800 flex flex-col">
         {/* Logo */}
@@ -114,7 +388,15 @@ function App() {
       <div className="flex-1 flex flex-col min-w-0">
         {/* Title bar */}
         <div className="titlebar h-10 flex items-center justify-between bg-dark-900 border-b border-dark-800 select-none">
-          <div className="flex-1" />
+          <div className="flex items-center gap-4 px-4">
+            {selectedProfile && (
+              <ProfileSwitcher
+                profiles={profiles}
+                currentProfile={selectedProfile}
+                onSwitchProfile={setSelectedProfile}
+              />
+            )}
+          </div>
           <div className="flex titlebar-button">
             <button
               onClick={() => window.electronAPI?.window.minimize()}
@@ -144,12 +426,44 @@ function App() {
         {/* Page content */}
         <main className="flex-1 overflow-auto p-6">
           {currentPath === '/' && <Dashboard />}
-          {currentPath === '/profiles' && <ProfilesPage />}
+          {currentPath === '/profiles' && (
+            <ProfileManager
+              profiles={profiles}
+              selectedProfile={selectedProfile}
+              onSelectProfile={setSelectedProfile}
+              onCreateProfile={handleCreateProfile}
+              onDeleteProfile={handleDeleteProfile}
+              onDuplicateProfile={handleDuplicateProfile}
+              onExportProfile={handleExportProfile}
+              onImportProfile={handleImportProfile}
+            />
+          )}
           {currentPath === '/automations' && <AutomationsPage onRecord={() => setCurrentPath('/recording')} />}
+          {currentPath === '/templates' && <TemplatesPage setCurrentPath={setCurrentPath} />}
           {currentPath === '/recording' && <RecordingPage />}
-          {currentPath === '/settings' && <SettingsPage />}
+          {currentPath === '/settings' && (
+            <div>
+              <button className="btn btn-primary" onClick={() => setShowPreferences(true)}>
+                <Settings className="w-4 h-4" />
+                Open Preferences
+              </button>
+              <SettingsPage />
+            </div>
+          )}
         </main>
       </div>
+
+      {/* Preferences Modal */}
+      {showPreferences && (
+        <div className="modal-overlay" onClick={() => setShowPreferences(false)}>
+          <div className="modal-content preferences-modal" onClick={(e) => e.stopPropagation()}>
+            <PreferencesPanel
+              onSave={() => setShowPreferences(false)}
+              onCancel={() => setShowPreferences(false)}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -167,7 +481,7 @@ function Dashboard() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold">Dashboard</h1>
-        <p className="text-dark-400">Welcome back! Here&apos;s your overview.</p>
+        <p className="text-dark-400">Welcome back! Here's your overview.</p>
       </div>
 
       <div className="grid grid-cols-4 gap-4">
@@ -251,28 +565,6 @@ function Dashboard() {
 }
 
 // Placeholder pages
-function ProfilesPage() {
-  return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">Profiles</h1>
-          <p className="text-dark-400">Manage your browser profiles</p>
-        </div>
-        <button className="btn-primary">
-          <Layers className="w-4 h-4" />
-          New Profile
-        </button>
-      </div>
-      <div className="card">
-        <p className="text-dark-400 text-center py-12">
-          Create your first profile to get started
-        </p>
-      </div>
-    </div>
-  );
-}
-
 function AutomationsPage({ onRecord }: { onRecord: () => void }) {
   return (
     <div className="space-y-6">
@@ -297,6 +589,27 @@ function AutomationsPage({ onRecord }: { onRecord: () => void }) {
           Create your first automation to get started
         </p>
       </div>
+    </div>
+  );
+}
+
+function TemplatesPage({ setCurrentPath }: { setCurrentPath: (path: string) => void }) {
+  const handleSelectTemplate = (template: any) => {
+    window.electronAPI?.notification?.show({
+      title: 'Template Selected',
+      body: `Using template: ${template.name}`,
+      type: 'success',
+    });
+    setCurrentPath('/automations');
+  };
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold">Automation Templates</h1>
+        <p className="text-dark-400">Start with pre-built automation templates</p>
+      </div>
+      <AutomationLibrary onSelectTemplate={handleSelectTemplate} />
     </div>
   );
 }
