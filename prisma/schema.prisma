@@ -217,3 +217,62 @@ model Session {
   @@index([userId])
   @@index([token])
 }
+
+model AnalyticsSnapshot {
+  id               String   @id @default(cuid())
+  automationId     String
+  automation       Automation @relation(fields: [automationId], references: [id])
+  
+  timestamp        DateTime @default(now())
+  
+  totalRuns        Int
+  successfulRuns   Int
+  failedRuns       Int
+  successRate      Float
+  
+  averageDuration  Int
+  minDuration      Int
+  maxDuration      Int
+  
+  trend            String? // improving, declining, stable
+  
+  dailyRuns        Int?
+  weeklyRuns       Int?
+  monthlyRuns      Int?
+  
+  last7DaysSuccessRate Float?
+  last30DaysSuccessRate Float?
+  
+  // JSON fields for complex metrics
+  actionMetrics    Json?
+  profileMetrics   Json?
+  commonErrors     Json?
+  
+  createdAt        DateTime @default(now())
+  
+  @@index([automationId])
+  @@index([timestamp])
+}
+
+model Report {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id])
+  
+  type         String   // execution, summary, trend, comparison
+  format       String   // pdf, csv, json
+  title        String
+  
+  fileUrl      String?
+  filesize     Int?
+  downloadUrl  String?
+  
+  filters      Json?
+  dateRange    Json
+  
+  generatedAt  DateTime @default(now())
+  expiresAt    DateTime?
+  
+  @@index([userId])
+  @@index([type])
+}
