@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Card } from '@/components/ui/Card';
-import { Badge } from '@/components/ui/Badge';
-import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { automationAPI, type AutomationRunAction, type AutomationRun } from '@/lib/automation-api';
 
 export function PlaybackViewer({ automationId, runId }: { automationId: string; runId: string }) {

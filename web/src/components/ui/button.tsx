@@ -1,7 +1,7 @@
 import { cn } from '@/lib/utils';
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'outline';
   size?: 'sm' | 'md' | 'lg';
   loading?: boolean;
   children: React.ReactNode;
@@ -21,6 +21,7 @@ export function Button({
   const variants = {
     primary: 'bg-gradient-primary text-white shadow-glow hover:shadow-glow-lg hover:scale-[1.02] active:scale-[0.98] focus:ring-primary-500',
     secondary: 'bg-dark-800 text-dark-100 border border-dark-600 hover:bg-dark-700 hover:border-dark-500 focus:ring-dark-500',
+    outline: 'bg-transparent text-dark-100 border border-dark-600 hover:bg-dark-800/40 hover:border-dark-500 focus:ring-dark-500',
     ghost: 'bg-transparent text-dark-300 hover:text-dark-100 hover:bg-dark-800/50 focus:ring-dark-500',
     danger: 'bg-red-600/20 text-red-400 border border-red-600/30 hover:bg-red-600/30 focus:ring-red-500',
   };

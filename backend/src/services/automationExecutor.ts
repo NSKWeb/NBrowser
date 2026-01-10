@@ -173,7 +173,9 @@ export async function clickElement(page: Page, target: RecordedAction['target'],
   const { handle } = await findElement(page, target, timeout);
 
   if (handle) {
-    await handle.scrollIntoViewIfNeeded?.();
+    await handle.evaluate((el) => {
+      (el as any).scrollIntoView({ block: 'center', inline: 'center' });
+    });
     await handle.click({ delay: 20 });
     return;
   }
@@ -201,7 +203,9 @@ export async function typeText(
     throw new Error(`Element not found for type: ${target.selector || target.xpath}`);
   }
 
-  await handle.scrollIntoViewIfNeeded?.();
+  await handle.evaluate((el) => {
+    (el as any).scrollIntoView({ block: 'center', inline: 'center' });
+  });
   await handle.click({ clickCount: 3 });
   await page.keyboard.press('Backspace');
 
@@ -240,13 +244,13 @@ export async function submitForm(page: Page, target: RecordedAction['target'], t
     throw new Error(`Element not found for submit: ${target.selector || target.xpath}`);
   }
 
-  await handle.evaluate((el) => {
-    const form = el instanceof HTMLFormElement ? el : el.closest('form');
+  await handle.evaluate((el: any) => {
+    const form = el?.closest ? el.closest('form') : null;
     if (form) {
-      (form as HTMLFormElement).requestSubmit?.();
-      if (!(form as any).requestSubmit) (form as HTMLFormElement).submit();
+      form.requestSubmit?.();
+      if (!form.requestSubmit) form.submit?.();
     } else {
-      (el as HTMLElement).dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      el?.dispatchEvent?.(new (window as any).Event('submit', { bubbles: true, cancelable: true }));
     }
   });
 }

@@ -1,4 +1,4 @@
-import { Response } from 'express';
+import type { Request, Response, NextFunction } from 'express';
 import { AuthRequest } from './auth.js';
 import { logger } from '../services/logger.js';
 

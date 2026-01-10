@@ -149,7 +149,7 @@ function App() {
           {currentPath === '/recording' && <RecordingPage />}
           {currentPath === '/settings' && <SettingsPage />}
         </main>
-
+      </div>
     </div>
   );
 }
