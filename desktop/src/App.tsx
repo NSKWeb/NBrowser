@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import {
-  Globe,
   LayoutDashboard,
   Layers,
   Zap,
@@ -15,7 +14,10 @@ import { ProfileManager } from './components/ProfileManager';
 import { ProfileSwitcher } from './components/ProfileSwitcher';
 import { AutomationLibrary } from './components/AutomationLibrary';
 import { PreferencesPanel } from './components/PreferencesPanel';
+import { AutomationsPage } from './pages/AutomationsPage';
 import { Profile } from './lib/types';
+import { api } from './lib/api';
+import brandLogo from '../assets/icon.png';
 
 interface WindowControls {
   minimize: () => void;
@@ -71,32 +73,28 @@ function App() {
   const [isMaximized, setIsMaximized] = useState(false);
   const [currentPath, setCurrentPath] = useState('/');
   const [showPreferences, setShowPreferences] = useState(false);
+  const [profiles, setProfiles] = useState<Profile[]>([]);
+  const [selectedProfile, setSelectedProfile] = useState<Profile | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  // Mock profiles data (in real app, this would come from API)
-  const [profiles, setProfiles] = useState<Profile[]>([
-    {
-      id: '1',
-      name: 'Development',
-      timezone: 'America/New_York',
-      cookies: true,
-      fingerprint: 'fp_123',
-      automations: [],
-      createdAt: new Date(),
-      lastUsed: new Date(),
-    },
-    {
-      id: '2',
-      name: 'Marketing Bot',
-      timezone: 'Europe/London',
-      cookies: true,
-      fingerprint: 'fp_456',
-      automations: [],
-      createdAt: new Date(),
-      lastUsed: new Date(Date.now() - 3600000 * 2),
-    },
-  ]);
-
-  const [selectedProfile, setSelectedProfile] = useState<Profile | null>(profiles[0] || null);
+  // Fetch profiles from API
+  useEffect(() => {
+    const fetchProfiles = async () => {
+      try {
+        setLoading(true);
+        const data = await api.profiles.list();
+        setProfiles(data);
+        if (data.length > 0 && !selectedProfile) {
+          setSelectedProfile(data[0]);
+        }
+      } catch (error) {
+        console.error('Failed to fetch profiles:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchProfiles();
+  }, []);
 
   // Error handling
   useEffect(() => {
@@ -196,55 +194,75 @@ function App() {
     setIsMaximized(await window.electronAPI?.window.isMaximized() ?? false);
   };
 
-  const handleCreateProfile = () => {
-    const newProfile: Profile = {
-      id: Date.now().toString(),
-      name: `Profile ${profiles.length + 1}`,
-      timezone: 'UTC',
-      cookies: false,
-      automations: [],
-      createdAt: new Date(),
-    };
-    setProfiles([...profiles, newProfile]);
-    setSelectedProfile(newProfile);
-    
-    window.electronAPI?.notification?.show({
-      title: 'Profile Created',
-      body: `${newProfile.name} has been created successfully.`,
-      type: 'success',
-    });
-  };
-
-  const handleDeleteProfile = (profileId: string) => {
-    setProfiles(profiles.filter(p => p.id !== profileId));
-    if (selectedProfile?.id === profileId) {
-      setSelectedProfile(profiles[0] || null);
+  const handleCreateProfile = async () => {
+    try {
+      const newProfile = await api.profiles.create({
+        name: `Profile ${profiles.length + 1}`,
+        timezone: 'UTC',
+      });
+      setProfiles([...profiles, newProfile]);
+      setSelectedProfile(newProfile);
+      
+      window.electronAPI?.notification?.show({
+        title: 'Profile Created',
+        body: `${newProfile.name} has been created successfully.`,
+        type: 'success',
+      });
+    } catch (error) {
+      window.electronAPI?.notification?.show({
+        title: 'Error',
+        body: 'Failed to create profile.',
+        type: 'error',
+      });
     }
-    
-    window.electronAPI?.notification?.show({
-      title: 'Profile Deleted',
-      body: 'The profile has been deleted.',
-      type: 'success',
-    });
   };
 
-  const handleDuplicateProfile = (profileId: string) => {
-    const profile = profiles.find(p => p.id === profileId);
-    if (!profile) return;
+  const handleDeleteProfile = async (profileId: string) => {
+    try {
+      await api.profiles.delete(profileId);
+      const updatedProfiles = profiles.filter(p => p.id !== profileId);
+      setProfiles(updatedProfiles);
+      if (selectedProfile?.id === profileId) {
+        setSelectedProfile(updatedProfiles[0] || null);
+      }
+      
+      window.electronAPI?.notification?.show({
+        title: 'Profile Deleted',
+        body: 'The profile has been deleted.',
+        type: 'success',
+      });
+    } catch (error) {
+      window.electronAPI?.notification?.show({
+        title: 'Error',
+        body: 'Failed to delete profile.',
+        type: 'error',
+      });
+    }
+  };
 
-    const newProfile: Profile = {
-      ...profile,
-      id: Date.now().toString(),
-      name: `${profile.name} (Copy)`,
-      createdAt: new Date(),
-    };
-    setProfiles([...profiles, newProfile]);
-    
-    window.electronAPI?.notification?.show({
-      title: 'Profile Duplicated',
-      body: `${newProfile.name} has been created.`,
-      type: 'success',
-    });
+  const handleDuplicateProfile = async (profileId: string) => {
+    try {
+      const profile = profiles.find(p => p.id === profileId);
+      if (!profile) return;
+
+      const newProfile = await api.profiles.create({
+        ...profile,
+        name: `${profile.name} (Copy)`,
+      });
+      setProfiles([...profiles, newProfile]);
+      
+      window.electronAPI?.notification?.show({
+        title: 'Profile Duplicated',
+        body: `${newProfile.name} has been created.`,
+        type: 'success',
+      });
+    } catch (error) {
+      window.electronAPI?.notification?.show({
+        title: 'Error',
+        body: 'Failed to duplicate profile.',
+        type: 'error',
+      });
+    }
   };
 
   const handleExportProfile = async (profileId: string) => {
@@ -343,8 +361,8 @@ function App() {
       <aside className="w-64 bg-dark-900 border-r border-dark-800 flex flex-col">
         {/* Logo */}
         <div className="flex items-center gap-2 h-14 px-4 border-b border-dark-800">
-          <div className="w-8 h-8 rounded-lg bg-gradient-primary flex items-center justify-center">
-            <Globe className="w-5 h-5 text-white" />
+          <div className="w-8 h-8 rounded-lg bg-gradient-primary flex items-center justify-center overflow-hidden">
+            <img src={brandLogo} alt="Nika" className="w-full h-full object-cover" />
           </div>
           <span className="text-xl font-bold gradient-text">Nika</span>
         </div>
@@ -565,34 +583,6 @@ function Dashboard() {
 }
 
 // Placeholder pages
-function AutomationsPage({ onRecord }: { onRecord: () => void }) {
-  return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">Automations</h1>
-          <p className="text-dark-400">Create and manage automation scripts</p>
-        </div>
-        <div className="flex gap-2">
-          <button className="btn-secondary" onClick={onRecord}>
-            <Zap className="w-4 h-4" />
-            Record
-          </button>
-          <button className="btn-primary">
-            <Zap className="w-4 h-4" />
-            New Automation
-          </button>
-        </div>
-      </div>
-      <div className="card">
-        <p className="text-dark-400 text-center py-12">
-          Create your first automation to get started
-        </p>
-      </div>
-    </div>
-  );
-}
-
 function TemplatesPage({ setCurrentPath }: { setCurrentPath: (path: string) => void }) {
   const handleSelectTemplate = (template: any) => {
     window.electronAPI?.notification?.show({

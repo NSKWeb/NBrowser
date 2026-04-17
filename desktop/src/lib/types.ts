@@ -9,6 +9,15 @@ export interface Profile {
   automations?: Automation[];
   lastUsed?: Date;
   createdAt: Date;
+  updatedAt?: Date;
+  screenWidth?: number;
+  screenHeight?: number;
+  proxy?: string;
+  isActive?: boolean;
+  _count?: {
+    automations: number;
+    testRuns: number;
+  };
 }
 
 export interface Automation {
