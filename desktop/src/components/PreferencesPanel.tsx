@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Save, RotateCcw, Monitor } from 'lucide-react';
 import { Preferences } from '../lib/types';
 
@@ -34,25 +34,38 @@ export const PreferencesPanel: React.FC<PreferencesPanelProps> = ({ onSave, onCa
     checkForUpdatesInterval: 86400000,
   });
 
+  const [initialPreferences, setInitialPreferences] = useState<Preferences | null>(null);
   const [hasChanges, setHasChanges] = useState(false);
+  const isInitialLoad = useRef(true);
 
   useEffect(() => {
     const loadPreferences = async () => {
       if (window.electronAPI) {
         const saved = await window.electronAPI.preferences.get();
         setPreferences(saved);
+        setInitialPreferences(saved);
+        setHasChanges(false);
       }
     };
     loadPreferences();
   }, []);
 
   useEffect(() => {
-    setHasChanges(true);
-  }, [preferences]);
+    if (isInitialLoad.current) {
+      isInitialLoad.current = false;
+      return;
+    }
+
+    if (initialPreferences) {
+      const changed = JSON.stringify(preferences) !== JSON.stringify(initialPreferences);
+      setHasChanges(changed);
+    }
+  }, [preferences, initialPreferences]);
 
   const handleSave = async () => {
     if (window.electronAPI) {
       await window.electronAPI.preferences.save(preferences);
+      setInitialPreferences(preferences);
       setHasChanges(false);
       onSave?.(preferences);
       window.electronAPI.notification.show({
@@ -68,6 +81,7 @@ export const PreferencesPanel: React.FC<PreferencesPanelProps> = ({ onSave, onCa
       await window.electronAPI.preferences.reset();
       const resetPreferences = await window.electronAPI.preferences.get();
       setPreferences(resetPreferences);
+      setInitialPreferences(resetPreferences);
       setHasChanges(false);
     }
   };

@@ -101,7 +101,7 @@ const ProfileCard = memo(({
       </div>
       
       <div className="profile-stats">
-        <span>{profile.automations?.length || 0} automation{(profile.automations?.length || 0) !== 1 ? 's' : ''}</span>
+        <span>{profile.automations?.length || profile._count?.automations || 0} automation{(profile.automations?.length || profile._count?.automations || 0) !== 1 ? 's' : ''}</span>
         <span>Last used: {formatDate(profile.lastUsed)}</span>
       </div>
     </div>
